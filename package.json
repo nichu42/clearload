@@ -23,7 +23,7 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "open": "^11.0.4",
-    "openid-client": "^6.9.0",
+    "openid-client": "^6.9.1",
     "playwright": "^1.65.1"
   }
 }
