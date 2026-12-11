@@ -48,13 +48,14 @@ Unlike commercial compliance tools that store historical scans in databases or c
   - Features a site-wide crawl overview showing aggregated stats, a top site violations filter, and a scrollable table of all audited pages with detailed drill-down views.
 - **Consent Banner IP Leak Paradox Detection:** Identifies and flags if a site loads its third-party Consent Management Platform (CMP) like Cookiebot or OneTrust prior to consent, leaking visitor IP addresses to those CDNs.
 - **Network Call Inspection & Classification:**
-  - Tracks all HTTP/S requests made on load, including request methods, resource types, and hosts.
+  - Tracks all HTTP/S requests made on load, including request methods, resource types, hosts, and remote server IP addresses.
+  - Provides opt-in external **WHOIS** and **IP lookup** links via [ip.me](https://ip.me/) (Proton AG) for every detected third-party connection (marked as external links and never contacted automatically).
   - Categorizes request types with plain-language explanations for administrators:
     - **Script:** Executable JavaScript files (potential pre-consent trackers or cookie sources).
     - **Fetch / XHR:** API and data requests made by scripts (potentially leaking user IP addresses to third parties).
     - **CSS:** Stylesheets loaded for page design and layout.
     - **Third-Party CDN / Static Resource:** Library mirrors (e.g., jsDelivr, unpkg, cdnjs) serving open-source resources, distinct from tracking servers.
-- **Cookie & Storage Key Classification:** Compares cookies and Local/SessionStorage keys against known definitions in the crowdsourced scanner dictionaries to instantly flag statistics, marketing, or unclassified items.
+- **Cookie & Storage Key Classification & Value Inspection:** Compares cookies and Local/SessionStorage keys against known definitions in the crowdsourced scanner dictionaries to instantly flag statistics, marketing, or unclassified items. Includes plain-language tooltips for all cookie attributes, expandable value drawers in the Cookie & Storage Audit table and a detail popup modal on the Compliance Overview (with URL/JSON decoding and copy-to-clipboard), full values in CSV exports, and truncated values in printable PDF reports.
 - **Third-Party Embed Detection:** Checks for third-party iframe widgets (YouTube, Google Maps, Facebook widgets, Vimeo, Spotify) that load external resources on page load.
 - **SSL/TLS Security Audit & HTTP Fallback:**
   - Evaluates SSL protocol version (blocking TLS v1.0/v1.1), weak cipher suites (e.g., 3DES, RC4), HSTS headers, and certificate expiration.

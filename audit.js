@@ -3,6 +3,7 @@ import tls from 'tls';
 import fs from 'fs';
 import path from 'path';
 import dns from 'dns';
+import net from 'net';
 import { fileURLToPath } from 'url';
 import { isPrivateIP } from './lib/ssrf-guard.js';
 
@@ -659,6 +660,8 @@ export async function runAuditWithBrowser(browser, targetUrl, options = {}) {
     let page = await context.newPage();
 
     const requestLogs = [];
+    const requestEntryMap = new Map();
+    const serverAddrPromises = [];
     const responseCookies = [];
     
     const setupPageListeners = (p) => {
@@ -672,15 +675,28 @@ export async function runAuditWithBrowser(browser, targetUrl, options = {}) {
 
         const classification = classifyRequest(url, targetBaseDomain);
 
-        requestLogs.push({
+        const entry = {
           url,
           method,
           resourceType,
-          ...classification
-        });
+          ...classification,
+          ip: null
+        };
+        requestLogs.push(entry);
+        requestEntryMap.set(req, entry);
       });
       
       p.on('response', async (res) => {
+        const entry = requestEntryMap.get(res.request());
+        if (entry) {
+          serverAddrPromises.push(
+            res.serverAddr().then(addr => {
+              if (addr && addr.ipAddress) {
+                entry.ip = addr.ipAddress.replace(/^\[|\]$/g, '');
+              }
+            }).catch(() => {})
+          );
+        }
         try {
           const headers = res.headersArray();
           for (const h of headers) {
@@ -1006,6 +1022,58 @@ export async function runAuditWithBrowser(browser, targetUrl, options = {}) {
         r.isThirdParty = false;
         r.isTracker = false;
         r.category = 'First-Party / Functional';
+      }
+    }
+
+    // Wait for remote server IP lookups collected from Playwright responses
+    if (serverAddrPromises.length > 0) {
+      await Promise.allSettled(serverAddrPromises);
+    }
+
+    // Propagate known IPs across requests sharing the same host, and DNS-resolve
+    // any remaining third-party hosts whose IP wasn't returned by serverAddr()
+    const hostIpCache = new Map();
+    for (const r of requestLogs) {
+      if (r.ip && r.host && !hostIpCache.has(r.host)) {
+        hostIpCache.set(r.host, r.ip);
+      }
+    }
+    const unresolvedThirdPartyHosts = new Set();
+    for (const r of requestLogs) {
+      if (!r.ip && r.host && hostIpCache.has(r.host)) {
+        r.ip = hostIpCache.get(r.host);
+      } else if (!r.ip && r.isThirdParty && r.host) {
+        const cleanHost = r.host.replace(/^\[|\]$/g, '');
+        if (net.isIP(cleanHost) !== 0) {
+          r.ip = cleanHost;
+          hostIpCache.set(r.host, cleanHost);
+        } else {
+          unresolvedThirdPartyHosts.add(r.host);
+        }
+      }
+    }
+    if (unresolvedThirdPartyHosts.size > 0) {
+      const lookupWithTimeout = (hostname) => new Promise((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) { settled = true; resolve(null); }
+        }, 2000);
+        dns.lookup(hostname, (err, address) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(!err && address ? address : null);
+          }
+        });
+      });
+      await Promise.all([...unresolvedThirdPartyHosts].map(async (host) => {
+        const ip = await lookupWithTimeout(host);
+        if (ip) hostIpCache.set(host, ip);
+      }));
+      for (const r of requestLogs) {
+        if (!r.ip && r.host && hostIpCache.has(r.host)) {
+          r.ip = hostIpCache.get(r.host);
+        }
       }
     }
 

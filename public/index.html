@@ -756,30 +756,51 @@
                                     >
                                         <thead>
                                             <tr>
-                                                <th>Key / Name</th>
-                                                <th>Domain</th>
-                                                <th>Storage Type</th>
-                                                <th>Category</th>
-                                                <th class="center">
+                                                <th class="expand-col" aria-label="Expand value"></th>
+                                                <th
+                                                    class="has-tooltip"
+                                                    title="The identifier used by the website or script to store and read this cookie or browser storage entry."
+                                                >
+                                                    Key / Name
+                                                </th>
+                                                <th
+                                                    class="has-tooltip"
+                                                    title="The website domain that owns this item and is allowed to receive it. Leading dots (e.g. .example.com) include all subdomains."
+                                                >
+                                                    Domain
+                                                </th>
+                                                <th
+                                                    class="has-tooltip"
+                                                    title="Where the browser stores this data: Cookie (sent with HTTP requests), LocalStorage (persists across browser restarts), or SessionStorage (cleared when the tab closes)."
+                                                >
+                                                    Storage Type
+                                                </th>
+                                                <th
+                                                    class="has-tooltip"
+                                                    title="The compliance purpose identified from ClearLoad's dictionaries (Strictly Necessary, Analytics, Marketing/Advertising, or Unknown)."
+                                                >
+                                                    Category
+                                                </th>
+                                                <th
+                                                    class="center has-tooltip"
+                                                    title="When the browser automatically deletes this cookie. 'Session' means it is cleared when the browser closes."
+                                                >
                                                     Expiration
                                                 </th>
                                                 <th
-                                                    class="center"
-                                                    style="cursor: help"
+                                                    class="center has-tooltip"
                                                     title="Shields cookies from access by JavaScript, preventing script-based theft (XSS). Not applicable for Local/Session Storage."
                                                 >
                                                     HttpOnly
                                                 </th>
                                                 <th
-                                                    class="center"
-                                                    style="cursor: help"
+                                                    class="center has-tooltip"
                                                     title="Ensures cookies are only sent over secure, encrypted HTTPS connections. Not applicable for Local/Session Storage."
                                                 >
                                                     Secure
                                                 </th>
                                                 <th
-                                                    class="center"
-                                                    style="cursor: help"
+                                                    class="center has-tooltip"
                                                     title="Controls whether cookies are sent during cross-site requests. Not applicable for Local/Session Storage."
                                                 >
                                                     SameSite
@@ -912,6 +933,27 @@
                 </p>
                 <p id="footerCustomText" class="footer-custom-text"></p>
             </footer>
+            <!-- Cookie & Storage Detail Modal -->
+            <div id="cookieDetailModal" class="modal-overlay hidden">
+                <div class="glass-card modal-container cookie-detail-modal">
+                    <div class="modal-header">
+                        <h3 id="cookieDetailModalTitle">
+                            <i class="fa-solid fa-cookie-bite"></i>
+                            Cookie &amp; Storage Details
+                        </h3>
+                        <button
+                            id="closeCookieDetailModalBtn"
+                            class="close-btn"
+                            aria-label="Close cookie details modal"
+                        >
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="modal-body" id="cookieDetailModalBody">
+                        <!-- Dynamic -->
+                    </div>
+                </div>
+            </div>
             <!-- Legitimate Cookies Guide Modal -->
             <div id="guideModal" class="modal-overlay hidden">
                 <div class="glass-card modal-container">

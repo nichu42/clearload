@@ -61,6 +61,25 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // Cookie & Storage Detail Modal close behavior
+  const cookieDetailModal = document.getElementById('cookieDetailModal');
+  const closeCookieDetailModalBtn = document.getElementById('closeCookieDetailModalBtn');
+  if (closeCookieDetailModalBtn && cookieDetailModal) {
+    closeCookieDetailModalBtn.addEventListener('click', () => {
+      cookieDetailModal.classList.add('hidden');
+    });
+    cookieDetailModal.addEventListener('click', (e) => {
+      if (e.target === cookieDetailModal) {
+        cookieDetailModal.classList.add('hidden');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !cookieDetailModal.classList.contains('hidden')) {
+        cookieDetailModal.classList.add('hidden');
+      }
+    });
+  }
   
   const loaderSection = document.getElementById('loaderSection');
   const loaderStatus = document.getElementById('loaderStatus');
@@ -1157,7 +1176,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const storage = (data.storage || []).map(s => ({ ...s, isCookie: false }));
     const allItems = [...cookies, ...storage];
 
-    const headers = ['Name', 'Domain', 'Type', 'Category', 'Expiration', 'HttpOnly', 'Secure', 'SameSite', 'Security Issues'];
+    const headers = ['Name', 'Domain', 'Type', 'Category', 'Expiration', 'HttpOnly', 'Secure', 'SameSite', 'Security Issues', 'Value'];
     const rows = [headers];
 
     allItems.forEach(item => {
@@ -1177,7 +1196,8 @@ document.addEventListener('DOMContentLoaded', () => {
         item.isCookie ? (item.httpOnly ? 'TRUE' : 'FALSE') : 'N/A',
         item.isCookie ? (item.secure ? 'TRUE' : 'FALSE') : 'N/A',
         item.isCookie ? item.sameSite : 'N/A',
-        issues
+        issues,
+        item.value !== undefined && item.value !== null ? item.value : ''
       ]);
     });
 
@@ -1677,6 +1697,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <th>Domain</th>
               <th>Type</th>
               <th>Category</th>
+              <th>Value</th>
               <th>Expiration</th>
               <th>HttpOnly</th>
               <th>Secure</th>
@@ -1691,12 +1712,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (item.isCookie) {
           expiresText = item.session ? 'Session' : formatDate(item.expires);
         }
+        const rawVal = item.value !== undefined && item.value !== null ? String(item.value) : '';
+        const truncatedVal = rawVal.length > 60 ? rawVal.substring(0, 57) + '…' : rawVal;
+        const valueCell = rawVal
+          ? `<td style="font-family: monospace; font-size: 0.7rem; word-break: break-all;">${escapeHtml(truncatedVal)}</td>`
+          : `<td style="color: #888;">—</td>`;
         html += `
           <tr>
             <td style="font-weight: bold;">${escapeHtml(item.name)}</td>
             <td>${escapeHtml(item.domain)}</td>
             <td>${typeLabel}</td>
             <td>${escapeHtml(item.category)}</td>
+            ${valueCell}
             <td>${expiresText}</td>
             <td>${item.isCookie ? (item.httpOnly ? 'Yes' : 'No') : '—'}</td>
             <td>${item.isCookie ? (item.secure ? 'Yes' : 'No') : '—'}</td>
@@ -2285,8 +2312,12 @@ document.addEventListener('DOMContentLoaded', () => {
           return uniqueHosts.map(host => {
             const hostRequests = trackerRequests.filter(r => r.host === host);
             const types = [...new Set(hostRequests.map(r => r.resourceType.toUpperCase()))];
+            const ip = (hostRequests.find(r => r.ip) || {}).ip || null;
+            const baseDomain = (hostRequests[0] && hostRequests[0].baseDomain) || host;
             return {
               host,
+              baseDomain,
+              ip,
               count: hostRequests.length,
               types,
               sampleRequest: hostRequests[0],
@@ -2316,8 +2347,12 @@ document.addEventListener('DOMContentLoaded', () => {
           return uniqueHosts.map(host => {
             const hostRequests = generalThirdPartyRequests.filter(r => r.host === host);
             const types = [...new Set(hostRequests.map(r => r.resourceType.toUpperCase()))];
+            const ip = (hostRequests.find(r => r.ip) || {}).ip || null;
+            const baseDomain = (hostRequests[0] && hostRequests[0].baseDomain) || host;
             return {
               host,
+              baseDomain,
+              ip,
               count: hostRequests.length,
               types,
               sampleRequest: hostRequests[0],
@@ -2562,7 +2597,11 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
 
     let bodyHTML = '';
+    const cookieModalItems = [];
     if (hasIssues) {
+      const isCookieOrStorageChapter = (id) =>
+        id === 'cookie_security' || id === 'marketing_cookies' || id === 'analytics_cookies' || id === 'browser_storage';
+
       function renderSingleItemBubble(ch, item) {
         const name = ch.getItemName(item);
         const details = ch.getItemDetails(item);
@@ -2653,11 +2692,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (isExpandable) {
+          const lookupLinksHTML = (ch.id === 'outbound_trackers' || ch.id === 'third_party_hosts')
+            ? buildIpMeLinksHTML(item.host, item.baseDomain, item.ip)
+            : '';
           return `
             <div class="detail-item-bubble expandable" data-ch-id="${ch.id}" title="${escapeHtml(bubbleTitle)}">
               <div class="bubble-header">
                 <div>
-                  <strong>${escapeHtml(name)}</strong>
+                  <div class="bubble-title-row">
+                    <strong>${escapeHtml(name)}</strong>
+                    ${lookupLinksHTML}
+                  </div>
                   <div class="bubble-details">${detailsHTML}</div>
                 </div>
                 <div class="bubble-actions">
@@ -2666,6 +2711,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
               </div>
               ${incidentsHTML}
+            </div>
+          `;
+        } else if (isCookieOrStorageChapter(ch.id)) {
+          const modalIdx = cookieModalItems.length;
+          cookieModalItems.push({ item, isCookie: ch.id !== 'browser_storage' });
+          return `
+            <div class="detail-item-bubble cookie-clickable" data-cookie-modal-idx="${modalIdx}" title="Click to inspect full cookie &amp; storage details">
+              <div>
+                <strong>${escapeHtml(name)}</strong>
+                <div class="bubble-details">${detailsHTML}</div>
+              </div>
+              <div class="bubble-actions">
+                ${warnHTML}
+                <span class="cookie-inspect-hint"><i class="fa-solid fa-up-right-and-down-left-from-center"></i> Details</span>
+              </div>
             </div>
           `;
         } else {
@@ -2815,6 +2875,18 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    const clickableCookieBubbles = detailPanel.querySelectorAll('.detail-item-bubble.cookie-clickable');
+    clickableCookieBubbles.forEach(bubble => {
+      bubble.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        const idx = parseInt(bubble.getAttribute('data-cookie-modal-idx'), 10);
+        const entry = cookieModalItems[idx];
+        if (entry) {
+          openCookieDetailModal(entry.item, entry.isCookie);
+        }
+      });
+    });
+
     // Bind guide modal trigger if present
     const openGuideBtn = document.getElementById('openGuideModalBtn');
     if (openGuideBtn) {
@@ -2864,7 +2936,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (searchVal) {
       allItems = allItems.filter(c => 
         c.name.toLowerCase().includes(searchVal) || 
-        c.domain.toLowerCase().includes(searchVal)
+        c.domain.toLowerCase().includes(searchVal) ||
+        (c.value && String(c.value).toLowerCase().includes(searchVal))
       );
     }
     
@@ -2880,38 +2953,56 @@ document.addEventListener('DOMContentLoaded', () => {
     
     allItems.forEach(c => {
       const tr = document.createElement('tr');
+      tr.className = 'expandable-row';
       
       const catClass = c.category === 'Strictly Necessary' ? 'necessary' 
         : (c.category === 'Unknown' ? 'warning' : 'marketing');
       
       const storageClass = 'unclassified';
       const storageTypeLabel = c.isCookie ? 'Cookie' : (c.storageType === 'LocalStorage' ? 'LocalStorage' : 'SessionStorage');
-      
+      const storageTypeTooltip = COOKIE_TOOLTIPS.storageTypes[storageTypeLabel] || COOKIE_TOOLTIPS.fields.storageType;
+      const categoryTooltip = COOKIE_TOOLTIPS.categories[c.category] || COOKIE_TOOLTIPS.fields.category;
 
       let expiresText = 'N/A';
+      let expiresTooltip = 'Browser storage does not have a standard cookie expiration timestamp.';
       if (c.isCookie) {
         expiresText = c.session ? 'Session' : formatDate(c.expires);
+        expiresTooltip = c.session
+          ? 'Session cookie: deleted automatically when the visitor closes their browser.'
+          : `Persistent cookie: stays on the visitor's device until ${expiresText}.`;
       }
       
+      const httpOnlyTooltip = c.httpOnly
+        ? 'HttpOnly enabled: hidden from JavaScript (document.cookie), helping protect against XSS theft.'
+        : 'HttpOnly disabled: accessible to JavaScript via document.cookie.';
       const httpOnlyHTML = c.isCookie 
-        ? `<i class="fa-solid ${c.httpOnly ? 'fa-circle-check active' : 'fa-circle-xmark inactive'} flag-icon"></i>` 
-        : `<span style="color: var(--text-muted); font-size: 0.8rem;">—</span>`;
+        ? `<i class="fa-solid ${c.httpOnly ? 'fa-circle-check active' : 'fa-circle-xmark inactive'} flag-icon has-tooltip" title="${escapeHtml(httpOnlyTooltip)}"></i>` 
+        : `<span class="has-tooltip" style="color: var(--text-muted); font-size: 0.8rem;" title="Not applicable to LocalStorage or SessionStorage.">—</span>`;
         
+      const secureTooltip = c.secure
+        ? 'Secure enabled: only sent over encrypted HTTPS connections.'
+        : 'Secure disabled: may be sent over unencrypted HTTP connections.';
       const secureHTML = c.isCookie 
-        ? `<i class="fa-solid ${c.secure ? 'fa-circle-check active' : 'fa-circle-xmark inactive'} flag-icon"></i>` 
-        : `<span style="color: var(--text-muted); font-size: 0.8rem;">—</span>`;
+        ? `<i class="fa-solid ${c.secure ? 'fa-circle-check active' : 'fa-circle-xmark inactive'} flag-icon has-tooltip" title="${escapeHtml(secureTooltip)}"></i>` 
+        : `<span class="has-tooltip" style="color: var(--text-muted); font-size: 0.8rem;" title="Not applicable to LocalStorage or SessionStorage.">—</span>`;
         
+      const sameSiteTooltip = COOKIE_TOOLTIPS.sameSite[c.sameSite] || COOKIE_TOOLTIPS.fields.sameSite;
       const sameSiteHTML = c.isCookie 
-        ? `<span class="samesite-val">${c.sameSite}</span>` 
-        : `<span style="color: var(--text-muted); font-size: 0.8rem;">—</span>`;
+        ? `<span class="samesite-val has-tooltip" title="${escapeHtml(sameSiteTooltip)}">${escapeHtml(c.sameSite)}</span>` 
+        : `<span class="has-tooltip" style="color: var(--text-muted); font-size: 0.8rem;" title="Not applicable to LocalStorage or SessionStorage.">—</span>`;
       
       tr.innerHTML = `
+        <td class="expand-col">
+          <button type="button" class="row-expand-btn" aria-expanded="false" aria-label="Show value for ${escapeHtml(c.name)}" title="Show value">
+            <i class="fa-solid fa-chevron-right expand-chevron"></i>
+          </button>
+        </td>
         <td class="font-bold" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</td>
         <td title="${escapeHtml(c.domain)}">${escapeHtml(c.domain)}</td>
-        <td><span class="cat-badge ${storageClass}">${storageTypeLabel}</span></td>
+        <td><span class="cat-badge ${storageClass} has-tooltip" title="${escapeHtml(storageTypeTooltip)}">${storageTypeLabel}</span></td>
         <td>
           <div class="cat-badge-container" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <span class="cat-badge ${catClass}">${c.category}</span>
+            <span class="cat-badge ${catClass} has-tooltip" title="${escapeHtml(categoryTooltip)}">${c.category}</span>
             ${c.category === 'Unknown' ? `
               <a href="https://github.com/nichu42/clearload/tree/main/dictionaries" target="_blank" rel="noopener noreferrer" class="contrib-link" title="Help us classify this on GitHub">
                 <i class="fa-solid fa-code-fork"></i> Classify
@@ -2919,12 +3010,108 @@ document.addEventListener('DOMContentLoaded', () => {
             ` : ''}
           </div>
         </td>
-        <td class="center font-mono">${expiresText}</td>
+        <td class="center font-mono has-tooltip" title="${escapeHtml(expiresTooltip)}">${expiresText}</td>
         <td class="center">${httpOnlyHTML}</td>
         <td class="center">${secureHTML}</td>
         <td class="center">${sameSiteHTML}</td>
       `;
+
+      // Expandable detail row showing cookie / storage value
+      const detailTr = document.createElement('tr');
+      detailTr.className = 'cookie-detail-row hidden';
+
+      const rawValue = c.value !== undefined && c.value !== null ? String(c.value) : '';
+      const decodedValue = tryDecodeCookieValue(rawValue);
+      const valueLabel = c.isCookie ? 'Cookie Value' : `${storageTypeLabel} Value (preview)`;
+      const valueTooltip = c.isCookie ? COOKIE_TOOLTIPS.fields.cookieValue : COOKIE_TOOLTIPS.fields.storageValue;
+      const lengthText = rawValue.length === 0 ? 'Empty' : `${rawValue.length} char${rawValue.length === 1 ? '' : 's'}`;
+      const pathPill = c.isCookie && c.path
+        ? `<span class="cookie-value-pill has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.path)}">Path: ${escapeHtml(c.path)}</span>`
+        : '';
+
+      const detailTd = document.createElement('td');
+      detailTd.colSpan = 9;
+      detailTd.className = 'cookie-detail-cell';
+
+      detailTd.innerHTML = `
+        <div class="cookie-value-drawer">
+          <div class="cookie-value-header">
+            <div class="cookie-value-meta">
+              <span class="cookie-value-label has-tooltip" title="${escapeHtml(valueTooltip)}">${escapeHtml(valueLabel)}</span>
+              <span class="cookie-value-pill has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.length)}">${lengthText}</span>
+              ${pathPill}
+            </div>
+            <div class="cookie-value-actions">
+              ${decodedValue !== null ? `
+                <button type="button" class="cookie-action-btn toggle-decode-btn" title="Toggle URL/JSON decoded view">
+                  <i class="fa-solid fa-code"></i> Decoded
+                </button>
+              ` : ''}
+              ${rawValue.length > 0 ? `
+                <button type="button" class="cookie-action-btn copy-value-btn" title="Copy value to clipboard">
+                  <i class="fa-regular fa-copy"></i> Copy
+                </button>
+              ` : ''}
+            </div>
+          </div>
+          ${rawValue.length > 0
+            ? `<pre class="cookie-value-code">${escapeHtml(rawValue)}</pre>`
+            : `<span class="cookie-value-empty">(empty value)</span>`
+          }
+        </div>
+      `;
+      detailTr.appendChild(detailTd);
+
+      let showingDecoded = false;
+      const codeEl = detailTd.querySelector('.cookie-value-code');
+      const toggleDecodeBtn = detailTd.querySelector('.toggle-decode-btn');
+      if (toggleDecodeBtn && codeEl && decodedValue !== null) {
+        toggleDecodeBtn.addEventListener('click', () => {
+          showingDecoded = !showingDecoded;
+          codeEl.textContent = showingDecoded ? decodedValue : rawValue;
+          toggleDecodeBtn.classList.toggle('active', showingDecoded);
+          toggleDecodeBtn.innerHTML = showingDecoded
+            ? '<i class="fa-solid fa-code"></i> Raw'
+            : '<i class="fa-solid fa-code"></i> Decoded';
+        });
+      }
+
+      const copyBtn = detailTd.querySelector('.copy-value-btn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const textToCopy = (showingDecoded && decodedValue !== null) ? decodedValue : rawValue;
+          try {
+            await navigator.clipboard.writeText(textToCopy);
+            copyBtn.classList.add('copied');
+            copyBtn.innerHTML = '<i class="fa-solid fa-check"></i> Copied';
+            setTimeout(() => {
+              copyBtn.classList.remove('copied');
+              copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i> Copy';
+            }, 1800);
+          } catch (err) {
+            console.error('Failed to copy cookie value:', err);
+          }
+        });
+      }
+
+      const expandBtn = tr.querySelector('.row-expand-btn');
+      const toggleRow = () => {
+        const isExpanded = !detailTr.classList.contains('hidden');
+        detailTr.classList.toggle('hidden', isExpanded);
+        tr.classList.toggle('expanded', !isExpanded);
+        if (expandBtn) {
+          expandBtn.setAttribute('aria-expanded', String(!isExpanded));
+          expandBtn.title = isExpanded ? 'Show value' : 'Hide value';
+        }
+      };
+
+      tr.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        toggleRow();
+      });
+
       tbody.appendChild(tr);
+      tbody.appendChild(detailTr);
     });
   }
 
@@ -2964,7 +3151,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (searchVal) {
       filteredConns = filteredConns.filter(r => 
         r.host.toLowerCase().includes(searchVal) || 
-        r.url.toLowerCase().includes(searchVal)
+        r.url.toLowerCase().includes(searchVal) ||
+        (r.ip && String(r.ip).toLowerCase().includes(searchVal))
       );
     }
     
@@ -2993,9 +3181,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (shortUrl.length > 90) {
         shortUrl = shortUrl.substring(0, 87) + '...';
       }
+
+      const lookupLinksHTML = r.isThirdParty
+        ? buildIpMeLinksHTML(r.host, r.baseDomain, r.ip)
+        : '';
       
       tr.innerHTML = `
-        <td class="font-bold">${escapeHtml(r.host)}</td>
+        <td class="font-bold">
+          <div>${escapeHtml(r.host)}</div>
+          ${lookupLinksHTML}
+        </td>
         <td>
           <div class="cat-badge-container" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
             <span class="cat-badge ${badgeClass}">${cleanCategory}</span>
@@ -3015,6 +3210,255 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- UTIL HELPERS ---
+  const COOKIE_TOOLTIPS = {
+    fields: {
+      domain: 'The website domain that owns this item and is allowed to receive it. Leading dots (e.g. .example.com) include all subdomains.',
+      storageType: 'Where the browser stores this data: Cookie (sent with HTTP requests), LocalStorage (persists across browser restarts), or SessionStorage (cleared when the tab closes).',
+      category: 'The compliance purpose identified from ClearLoad\'s dictionaries (Strictly Necessary, Analytics, Marketing/Advertising, or Unknown).',
+      expiration: 'When the browser automatically deletes this cookie. \'Session\' means it is cleared when the browser closes.',
+      path: 'The URL path on the domain where this cookie is sent. \'/\' means it is sent on every page of the site.',
+      httpOnly: 'Shields cookies from access by JavaScript, helping prevent script-based theft (XSS). Not applicable for Local/Session Storage.',
+      secure: 'Ensures cookies are only sent over secure, encrypted HTTPS connections. Not applicable for Local/Session Storage.',
+      sameSite: 'Controls whether cookies are sent during cross-site requests (Strict, Lax, or None). Helps defend against CSRF attacks.',
+      cookieValue: 'The actual data stored by this cookie on the visitor\'s device during initial page load.',
+      storageValue: 'A preview of the data written to browser storage on initial page load.',
+      length: 'Total character length of the stored value.'
+    },
+    storageTypes: {
+      Cookie: 'HTTP Cookie: small piece of data stored by the browser and automatically sent back to the server with matching requests.',
+      LocalStorage: 'LocalStorage: persistent client-side key-value storage accessible via JavaScript. Stays saved even after the browser closes.',
+      SessionStorage: 'SessionStorage: temporary client-side key-value storage accessible via JavaScript. Cleared automatically when the browser tab closes.'
+    },
+    categories: {
+      'Strictly Necessary': 'Essential for core website functionality (e.g. login sessions, security tokens, shopping cart). Generally exempt from prior consent under ePrivacy.',
+      'Analytics': 'Used to measure visitor traffic and usage patterns. Requires prior user consent under ePrivacy Directive Art 5(3).',
+      'Marketing/Advertising': 'Used for ad targeting, retargeting, or cross-site behavioral profiling. Strictly requires prior user consent under ePrivacy and GDPR.',
+      'Unknown': 'Not found in ClearLoad\'s dictionaries. Review manually to confirm whether it is strictly necessary or requires consent.'
+    },
+    sameSite: {
+      Strict: 'SameSite=Strict: only sent on first-party requests originating from the same site. Strongest CSRF protection.',
+      Lax: 'SameSite=Lax: sent on same-site requests and top-level navigations (e.g. clicking a link). Standard balanced default.',
+      None: 'SameSite=None: sent on all cross-site requests (commonly used by third-party trackers and embeds). Requires the Secure flag.'
+    }
+  };
+
+  function tryDecodeCookieValue(raw) {
+    if (!raw) return null;
+    let candidate = raw;
+    try {
+      const decoded = decodeURIComponent(raw);
+      if (decoded !== raw) candidate = decoded;
+    } catch (e) { /* malformed percent-encoding, keep raw */ }
+
+    const trimmed = candidate.trim();
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      try {
+        const pretty = JSON.stringify(JSON.parse(trimmed), null, 2);
+        if (pretty !== raw) return pretty;
+      } catch (e) { /* not valid JSON */ }
+    }
+    return candidate !== raw ? candidate : null;
+  }
+
+  function openCookieDetailModal(item, isCookie) {
+    const modal = document.getElementById('cookieDetailModal');
+    const titleEl = document.getElementById('cookieDetailModalTitle');
+    const bodyEl = document.getElementById('cookieDetailModalBody');
+    if (!modal || !titleEl || !bodyEl) return;
+
+    const storageTypeLabel = isCookie
+      ? 'Cookie'
+      : (item.storageType === 'LocalStorage' ? 'LocalStorage' : 'SessionStorage');
+    const catClass = item.category === 'Strictly Necessary' ? 'necessary'
+      : (item.category === 'Unknown' ? 'warning' : 'marketing');
+
+    titleEl.innerHTML = `<i class="fa-solid ${isCookie ? 'fa-cookie-bite' : 'fa-database'}"></i> ${escapeHtml(item.name)}`;
+
+    const expiresText = isCookie
+      ? (item.session ? 'Session' : formatDate(item.expires))
+      : 'N/A';
+    const expiresTooltip = isCookie
+      ? (item.session
+        ? 'Session cookie: deleted automatically when the visitor closes their browser.'
+        : `Persistent cookie: stays on the visitor's device until ${expiresText}.`)
+      : 'Browser storage does not have a standard cookie expiration timestamp.';
+
+    const storageTypeTooltip = COOKIE_TOOLTIPS.storageTypes[storageTypeLabel] || COOKIE_TOOLTIPS.fields.storageType;
+    const categoryTooltip = COOKIE_TOOLTIPS.categories[item.category] || COOKIE_TOOLTIPS.fields.category;
+    const sameSiteVal = item.sameSite || 'None';
+    const sameSiteTooltip = COOKIE_TOOLTIPS.sameSite[sameSiteVal] || COOKIE_TOOLTIPS.fields.sameSite;
+
+    const httpOnlyTooltip = item.httpOnly
+      ? 'HttpOnly enabled: hidden from JavaScript (document.cookie), helping protect against XSS theft.'
+      : 'HttpOnly disabled: accessible to JavaScript via document.cookie.';
+    const secureTooltip = item.secure
+      ? 'Secure enabled: only sent over encrypted HTTPS connections.'
+      : 'Secure disabled: may be sent over unencrypted HTTP connections.';
+
+    const flagHTML = (enabled, tooltip) => enabled
+      ? `<span class="has-tooltip" title="${escapeHtml(tooltip)}"><i class="fa-solid fa-circle-check active flag-icon"></i> Yes</span>`
+      : `<span class="has-tooltip" title="${escapeHtml(tooltip)}"><i class="fa-solid fa-circle-xmark inactive flag-icon"></i> No</span>`;
+
+    const cookieFieldsHTML = isCookie ? `
+      <div class="cookie-modal-field">
+        <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.expiration)}">Expiration</div>
+        <div class="cookie-modal-field-val font-mono has-tooltip" title="${escapeHtml(expiresTooltip)}">${escapeHtml(expiresText)}</div>
+      </div>
+      <div class="cookie-modal-field">
+        <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.path)}">Path</div>
+        <div class="cookie-modal-field-val font-mono">${escapeHtml(item.path || '/')}</div>
+      </div>
+      <div class="cookie-modal-field">
+        <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.httpOnly)}">HttpOnly</div>
+        <div class="cookie-modal-field-val">${flagHTML(item.httpOnly, httpOnlyTooltip)}</div>
+      </div>
+      <div class="cookie-modal-field">
+        <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.secure)}">Secure</div>
+        <div class="cookie-modal-field-val">${flagHTML(item.secure, secureTooltip)}</div>
+      </div>
+      <div class="cookie-modal-field">
+        <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.sameSite)}">SameSite</div>
+        <div class="cookie-modal-field-val"><span class="samesite-val has-tooltip" title="${escapeHtml(sameSiteTooltip)}">${escapeHtml(sameSiteVal)}</span></div>
+      </div>
+    ` : '';
+
+    const issuesHTML = (isCookie && item.securityIssues && item.securityIssues.length > 0) ? `
+      <div class="cookie-modal-issues">
+        <div class="cookie-modal-issues-title">
+          <i class="fa-solid fa-triangle-exclamation"></i> Security Issues
+        </div>
+        <ul>
+          ${item.securityIssues.map(issue => `<li>${escapeHtml(issue)}</li>`).join('')}
+        </ul>
+      </div>
+    ` : '';
+
+    const rawValue = item.value !== undefined && item.value !== null ? String(item.value) : '';
+    const decodedValue = tryDecodeCookieValue(rawValue);
+    const valueLabel = isCookie ? 'Cookie Value' : `${storageTypeLabel} Value (preview)`;
+    const valueTooltip = isCookie ? COOKIE_TOOLTIPS.fields.cookieValue : COOKIE_TOOLTIPS.fields.storageValue;
+    const lengthText = rawValue.length === 0 ? 'Empty' : `${rawValue.length} char${rawValue.length === 1 ? '' : 's'}`;
+
+    bodyEl.innerHTML = `
+      ${item.description ? `<p class="cookie-modal-desc">${escapeHtml(item.description)}</p>` : ''}
+      <div class="cookie-modal-grid">
+        <div class="cookie-modal-field">
+          <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.domain)}">Domain</div>
+          <div class="cookie-modal-field-val font-mono">${escapeHtml(item.domain || '—')}</div>
+        </div>
+        <div class="cookie-modal-field">
+          <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.storageType)}">Storage Type</div>
+          <div class="cookie-modal-field-val"><span class="cat-badge unclassified has-tooltip" title="${escapeHtml(storageTypeTooltip)}">${escapeHtml(storageTypeLabel)}</span></div>
+        </div>
+        <div class="cookie-modal-field">
+          <div class="cookie-modal-field-label has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.category)}">Category</div>
+          <div class="cookie-modal-field-val">
+            <span class="cat-badge ${catClass} has-tooltip" title="${escapeHtml(categoryTooltip)}">${escapeHtml(item.category)}</span>
+            ${item.category === 'Unknown' ? `
+              <a href="https://github.com/nichu42/clearload/tree/main/dictionaries" target="_blank" rel="noopener noreferrer" class="contrib-link" title="Help us classify this on GitHub">
+                <i class="fa-solid fa-code-fork"></i> Classify
+              </a>
+            ` : ''}
+          </div>
+        </div>
+        ${cookieFieldsHTML}
+      </div>
+      ${issuesHTML}
+      <div class="cookie-value-drawer">
+        <div class="cookie-value-header">
+          <div class="cookie-value-meta">
+            <span class="cookie-value-label has-tooltip" title="${escapeHtml(valueTooltip)}">${escapeHtml(valueLabel)}</span>
+            <span class="cookie-value-pill has-tooltip" title="${escapeHtml(COOKIE_TOOLTIPS.fields.length)}">${lengthText}</span>
+          </div>
+          <div class="cookie-value-actions">
+            ${decodedValue !== null ? `
+              <button type="button" class="cookie-action-btn toggle-decode-btn" title="Toggle URL/JSON decoded view">
+                <i class="fa-solid fa-code"></i> Decoded
+              </button>
+            ` : ''}
+            ${rawValue.length > 0 ? `
+              <button type="button" class="cookie-action-btn copy-value-btn" title="Copy value to clipboard">
+                <i class="fa-regular fa-copy"></i> Copy
+              </button>
+            ` : ''}
+          </div>
+        </div>
+        ${rawValue.length > 0
+          ? `<pre class="cookie-value-code">${escapeHtml(rawValue)}</pre>`
+          : `<span class="cookie-value-empty">(empty value)</span>`
+        }
+      </div>
+    `;
+
+    let showingDecoded = false;
+    const codeEl = bodyEl.querySelector('.cookie-value-code');
+    const toggleDecodeBtn = bodyEl.querySelector('.toggle-decode-btn');
+    if (toggleDecodeBtn && codeEl && decodedValue !== null) {
+      toggleDecodeBtn.addEventListener('click', () => {
+        showingDecoded = !showingDecoded;
+        codeEl.textContent = showingDecoded ? decodedValue : rawValue;
+        toggleDecodeBtn.classList.toggle('active', showingDecoded);
+        toggleDecodeBtn.innerHTML = showingDecoded
+          ? '<i class="fa-solid fa-code"></i> Raw'
+          : '<i class="fa-solid fa-code"></i> Decoded';
+      });
+    }
+
+    const copyBtn = bodyEl.querySelector('.copy-value-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const textToCopy = (showingDecoded && decodedValue !== null) ? decodedValue : rawValue;
+        try {
+          await navigator.clipboard.writeText(textToCopy);
+          copyBtn.classList.add('copied');
+          copyBtn.innerHTML = '<i class="fa-solid fa-check"></i> Copied';
+          setTimeout(() => {
+            copyBtn.classList.remove('copied');
+            copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i> Copy';
+          }, 1800);
+        } catch (err) {
+          console.error('Failed to copy cookie value:', err);
+        }
+      });
+    }
+
+    modal.classList.remove('hidden');
+  }
+
+  function buildIpMeLinksHTML(host, baseDomain, ip) {
+    const links = [];
+    const cleanIp = ip ? String(ip).replace(/^\[|\]$/g, '').trim() : '';
+    const whoisTarget = (baseDomain || host || '').replace(/^\[|\]$/g, '').trim();
+    const isIpLiteral = (val) => /^(\d{1,3}\.){3}\d{1,3}$/.test(val) || val.includes(':');
+
+    if (whoisTarget && !isIpLiteral(whoisTarget)) {
+      links.push(`
+        <a href="https://ip.me/whois/${encodeURIComponent(whoisTarget)}"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="ext-lookup-link"
+           title="External link: Look up WHOIS registration for ${escapeHtml(whoisTarget)} via ip.me (Proton AG)">
+          WHOIS <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      `);
+    }
+
+    if (cleanIp) {
+      links.push(`
+        <a href="https://ip.me/ip/${encodeURIComponent(cleanIp)}"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="ext-lookup-link"
+           title="External link: Look up IP information for ${escapeHtml(cleanIp)} via ip.me (Proton AG)">
+          ${escapeHtml(cleanIp)} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      `);
+    }
+
+    if (links.length === 0) return '';
+    return `<div class="host-lookup-links">${links.join('')}</div>`;
+  }
+
   function formatDate(epoch) {
     if (!epoch || epoch === -1) return 'Session';
     try {
