@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-11
+
+### Changed
+- Updated `playwright` and the `mcr.microsoft.com/playwright` Docker base image from `1.65.1` to `1.65.2` (includes upstream dependency advisory fixes).
+- Updated `@fontsource/outfit` and `@fontsource/plus-jakarta-sans` from `5.3.0` to `5.3.1`.
+
 ## [0.9.0] - 2026-12-11
 
 ### Added
@@ -162,7 +168,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Initial release of ClearLoad: stateless Playwright-based pre-consent privacy, cookie, browser storage, embedded widget, third-party connection, and SSL/TLS compliance auditor with self-hosted UI assets and crowdsourced dictionaries.
 
-[Unreleased]: https://github.com/nichu42/clearload/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/nichu42/clearload/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/nichu42/clearload/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/nichu42/clearload/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/nichu42/clearload/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/nichu42/clearload/compare/v0.8.0...v0.8.1
