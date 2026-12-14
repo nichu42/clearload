@@ -1,6 +1,6 @@
 {
   "name": "clearload",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "ClearLoad: Stateless website privacy & cookie security auditor utilizing Playwright and Express",
   "main": "server.js",
   "type": "module",
@@ -20,10 +20,10 @@
     "@fortawesome/fontawesome-free": "^7.3.1",
     "cookie-session": "^2.1.1",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
-    "helmet": "^8.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "open": "^11.0.4",
     "openid-client": "^6.9.1",
-    "playwright": "^1.65.2"
+    "playwright": "^1.66.0"
   }
 }

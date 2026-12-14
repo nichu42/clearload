@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-14
+
+### Changed
+- Updated `playwright` npm package and `mcr.microsoft.com/playwright` Docker base image from `1.65.2` to `1.66.0` (new bundled Chromium with upstream security fixes for the scanning engine).
+- Updated `helmet` from `8.3.0` to `9.0.0` (major; verified CSP/HSTS headers and production `upgrade-insecure-requests` behavior unchanged).
+- Updated `express-rate-limit` from `8.7.5` to `8.7.6`.
+
 ## [0.9.1] - 2026-12-11
 
 ### Changed
@@ -168,7 +175,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Initial release of ClearLoad: stateless Playwright-based pre-consent privacy, cookie, browser storage, embedded widget, third-party connection, and SSL/TLS compliance auditor with self-hosted UI assets and crowdsourced dictionaries.
 
-[Unreleased]: https://github.com/nichu42/clearload/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/nichu42/clearload/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/nichu42/clearload/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/nichu42/clearload/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/nichu42/clearload/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/nichu42/clearload/compare/v0.8.1...v0.8.2
