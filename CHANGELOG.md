@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-22
+
+### Changed
+- Updated `playwright` npm package and `mcr.microsoft.com/playwright` Docker base image from `1.66.0` to `1.66.1` (new bundled Chromium with upstream security fixes for the scanning engine).
+
+> Note: `0.9.2` was bumped in code but never tagged/released, so `v0.9.3` is the first release since `v0.9.1` and also ships the `0.9.2` changes below.
+
 ## [0.9.2] - 2026-12-14
 
 ### Changed
